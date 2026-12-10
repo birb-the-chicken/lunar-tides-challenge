@@ -144,12 +144,16 @@ function loop() {
 
   ctx.save();
   ctx.fillStyle = '#4a5568';
-  ctx.beginPath();
-  ctx.arc(120, 185, 12, Math.PI, 0, false);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(420, 190, 16, Math.PI, 0, false);
-  ctx.fill();
+  const rockCount = 2 + Math.min(level, 4);
+  for (let i = 0; i < rockCount; i++) {
+    const rx = 80 + i * 90;
+    const ry = 180 + (i % 2) * 6;
+    const rw = 14 + (i % 3) * 4;
+    const rh = 10 + (i % 2) * 4;
+    ctx.beginPath();
+    ctx.ellipse(rx, ry, rw, rh, 0, Math.PI, 0);
+    ctx.fill();
+  }
   ctx.restore();
 
   drawMoon(phase, dist);
