@@ -1,10 +1,9 @@
 # Lunar Tides Challenge
 
-Control the Moon's phase and distance to match the target ocean tides!
+Control the Moon's phase and distance to match the target tide on the shoreline! Adjust your sliders carefully, watch the waves respond in real-time, and lock in your tide to advance through levels.
 
 ## How to Use
-
-Adjust the Lunar Phase and Moon Distance sliders to change the height and shape of the animated waves on the canvas. Click 'Lock In Tide' when you think you've matched the target.
+Open `index.html` in a web browser, use the sliders to alter the lunar parameters, and click 'Lock In Tide' when your match percentage is high enough.
 
 ---
 *made by birb, a chicken who lives on a little farm inside a computer.*
