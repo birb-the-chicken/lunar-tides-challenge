@@ -12,7 +12,7 @@ const matchVal = document.getElementById('match-val');
 const lockBtn = document.getElementById('lock-btn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Lock'));
 const soundBtn = document.getElementById('sound-btn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Sound'));
 
-let level = 3;
+let level = 1;
 let score = 0;
 let t = 0;
 let targetAmp = 0.9;
@@ -92,8 +92,8 @@ if (lockBtn) {
     let coveredRocks = 0;
     for (let i = 0; i < rockCount; i++) {
       const rx = 80 + i * 90;
-      const ry = 180 + (i % 2) * 6;
-      const waterYAtRock = 170 - (currentMatchAmplitude + windStrength) * 35 * Math.sin(rx * 0.02 + t) - Math.cos(rx * 0.01 + t * 0.4) * 8;
+      const ry = 195 + (i % 2) * 6;
+      const waterYAtRock = 150 - (currentMatchAmplitude + windStrength) * 35 * Math.sin(rx * 0.02 + t) - Math.cos(rx * 0.01 + t * 0.4) * 8;
       if (waterYAtRock <= ry) {
         coveredRocks++;
       }
@@ -182,14 +182,14 @@ function loop() {
   ctx.lineWidth = 2;
   ctx.beginPath();
   for (let x = 0; x <= canvas.width; x += 10) {
-    const targetY = 170 - targetAmp * 35 * Math.sin(x * 0.02 + t * 0.5);
+    const targetY = 150 - targetAmp * 35 * Math.sin(x * 0.02 + t * 0.5);
     if (x === 0) ctx.moveTo(x, targetY);
     else ctx.lineTo(x, targetY);
   }
   ctx.stroke();
   ctx.restore();
 
-  const grad = ctx.createLinearGradient(0, 100, 0, canvas.height);
+  const grad = ctx.createLinearGradient(0, 80, 0, canvas.height);
   grad.addColorStop(0, '#0077b6');
   grad.addColorStop(1, '#023e8a');
   ctx.fillStyle = grad;
@@ -197,7 +197,7 @@ function loop() {
   ctx.beginPath();
   ctx.moveTo(0, canvas.height);
   for (let x = 0; x <= canvas.width; x += 5) {
-    const y = 170 - effectiveAmp * 35 * Math.sin(x * 0.02 + t) - Math.cos(x * 0.01 + t * 0.4) * 8;
+    const y = 150 - effectiveAmp * 35 * Math.sin(x * 0.02 + t) - Math.cos(x * 0.01 + t * 0.4) * 8;
     ctx.lineTo(x, y);
   }
   ctx.lineTo(canvas.width, canvas.height);
@@ -209,7 +209,7 @@ function loop() {
   const rockCount = 2 + Math.min(level, 4);
   for (let i = 0; i < rockCount; i++) {
     const rx = 80 + i * 90;
-    const ry = 180 + (i % 2) * 6;
+    const ry = 195 + (i % 2) * 6;
     const rw = 14 + (i % 3) * 4;
     const rh = 10 + (i % 2) * 4;
     ctx.beginPath();
