@@ -171,6 +171,7 @@ function loop() {
   ctx.stroke();
   ctx.restore();
 
+  const windOffset = level >= 3 ? Math.sin(t * 1.5) * 4 : 0;
   const grad = ctx.createLinearGradient(0, 100, 0, canvas.height);
   grad.addColorStop(0, '#0077b6');
   grad.addColorStop(1, '#023e8a');
@@ -179,12 +180,20 @@ function loop() {
   ctx.beginPath();
   ctx.moveTo(0, canvas.height);
   for (let x = 0; x <= canvas.width; x += 5) {
-    const y = 170 - amp * 35 * Math.sin(x * 0.02 + t) - Math.cos(x * 0.01 + t * 0.4) * 8;
+    const y = 170 - amp * 35 * Math.sin(x * 0.02 + t + windOffset * 0.1) - Math.cos(x * 0.01 + t * 0.4) * 8;
     ctx.lineTo(x, y);
   }
   ctx.lineTo(canvas.width, canvas.height);
   ctx.closePath();
   ctx.fill();
+
+  if (level >= 3) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.font = '11px sans-serif';
+    ctx.fillText('Wind: ' + (windOffset > 0 ? '→' : '←'), 12, 24);
+    ctx.restore();
+  }
   
   t += 0.03;
   requestAnimationFrame(loop);
