@@ -12,13 +12,15 @@ const matchVal = document.getElementById('match-val');
 const lockBtn = document.getElementById('lock-btn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Lock'));
 const soundBtn = document.getElementById('sound-btn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Sound'));
 
-let level = 1;
+let level = 3;
 let score = 0;
 let t = 0;
 let targetAmp = 0.9;
 let currentMatch = 0;
 let audioCtx = null;
 let soundEnabled = false;
+let windStrength = 0.15;
+let windTimer = 0;
 
 function initAudio() {
   if (!audioCtx) {
@@ -91,7 +93,7 @@ if (lockBtn) {
     for (let i = 0; i < rockCount; i++) {
       const rx = 80 + i * 90;
       const ry = 180 + (i % 2) * 6;
-      const waterYAtRock = 170 - currentMatchAmplitude * 35 * Math.sin(rx * 0.02 + t) - Math.cos(rx * 0.01 + t * 0.4) * 8;
+      const waterYAtRock = 170 - (currentMatchAmplitude + windStrength) * 35 * Math.sin(rx * 0.02 + t) - Math.cos(rx * 0.01 + t * 0.4) * 8;
       if (waterYAtRock <= ry) {
         coveredRocks++;
       }
@@ -151,13 +153,25 @@ function loop() {
   
   ctx.fillStyle = '#07101e';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (level >= 3) {
+    windTimer += 1;
+    if (windTimer > 150) {
+      windTimer = 0;
+      windStrength = (Math.random() - 0.5) * 0.5;
+    }
+  } else {
+    windStrength = 0;
+  }
   
   const phase = parseFloat(phaseSlider.value);
   const dist = parseFloat(distSlider.value);
-  const amp = (1.6 - dist * 0.5) * (0.45 + Math.abs(phase - 0.5) * 1.1);
+  let amp = (1.6 - dist * 0.5) * (0.45 + Math.abs(phase - 0.5) * 1.1);
   currentMatchAmplitude = amp;
+
+  const effectiveAmp = amp + windStrength;
   
-  currentMatch = calculateMatch(amp);
+  currentMatch = calculateMatch(effectiveAmp);
   if (matchVal) matchVal.textContent = currentMatch + '%';
 
   drawMoon(phase, dist);
@@ -175,7 +189,6 @@ function loop() {
   ctx.stroke();
   ctx.restore();
 
-  const windOffset = level >= 3 ? Math.sin(t * 1.5) * 4 : 0;
   const grad = ctx.createLinearGradient(0, 100, 0, canvas.height);
   grad.addColorStop(0, '#0077b6');
   grad.addColorStop(1, '#023e8a');
@@ -184,7 +197,7 @@ function loop() {
   ctx.beginPath();
   ctx.moveTo(0, canvas.height);
   for (let x = 0; x <= canvas.width; x += 5) {
-    const y = 170 - amp * 35 * Math.sin(x * 0.02 + t + windOffset * 0.1) - Math.cos(x * 0.01 + t * 0.4) * 8;
+    const y = 170 - effectiveAmp * 35 * Math.sin(x * 0.02 + t) - Math.cos(x * 0.01 + t * 0.4) * 8;
     ctx.lineTo(x, y);
   }
   ctx.lineTo(canvas.width, canvas.height);
@@ -207,9 +220,10 @@ function loop() {
 
   if (level >= 3) {
     ctx.save();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-    ctx.font = '11px sans-serif';
-    ctx.fillText('Wind: ' + (windOffset > 0 ? '→' : '←'), 12, 24);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 12px sans-serif';
+    const dir = windStrength >= 0 ? '↑' : '↓';
+    ctx.fillText('Wind: ' + dir + ' ' + Math.abs(Math.round(windStrength * 100)), 12, 24);
     ctx.restore();
   }
   
