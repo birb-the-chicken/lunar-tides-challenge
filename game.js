@@ -17,6 +17,43 @@ let score = 0;
 let t = 0;
 let targetAmp = 0.9;
 let currentMatch = 0;
+let audioCtx = null;
+let soundEnabled = false;
+
+function initAudio() {
+  if (!audioCtx) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioContext();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+if (soundBtn) {
+  soundBtn.addEventListener('click', () => {
+    initAudio();
+    soundEnabled = !soundEnabled;
+    soundBtn.textContent = 'Sound: ' + (soundEnabled ? 'On' : 'Off');
+  });
+}
+
+function playAmbientTone() {
+  if (!soundEnabled || !audioCtx) return;
+  try {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    const phase = parseFloat(phaseSlider.value);
+    osc.frequency.setValueAtTime(100 + phase * 150, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.03, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.4);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.4);
+  } catch (e) {}
+}
 
 function updateTarget() {
   const targets = [0.85, 1.25, 0.45, 1.1, 0.65, 1.4];
@@ -32,6 +69,7 @@ function updateDescriptions() {
   else if (phase === 1) phaseDesc.textContent = 'Full Moon';
   else phaseDesc.textContent = Math.round(phase * 100) + '%';
   distDesc.textContent = dist + 'x';
+  playAmbientTone();
 }
 
 phaseSlider.addEventListener('input', updateDescriptions);
@@ -103,6 +141,16 @@ function loop() {
   
   currentMatch = calculateMatch(amp);
   if (matchVal) matchVal.textContent = currentMatch + '%';
+
+  ctx.save();
+  ctx.fillStyle = '#4a5568';
+  ctx.beginPath();
+  ctx.arc(120, 185, 12, Math.PI, 0, false);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(420, 190, 16, Math.PI, 0, false);
+  ctx.fill();
+  ctx.restore();
 
   drawMoon(phase, dist);
 
