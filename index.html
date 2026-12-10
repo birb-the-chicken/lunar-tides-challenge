@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lunar Tides Challenge</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game-container">
+    <header>
+      <h1>🌕 Lunar Tides Challenge</h1>
+      <p class="subtitle">Control the Moon to guide the ocean tides!</p>
+    </header>
+
+    <div class="hud-panel">
+      <div class="hud-item">Level: <span id="level-val">1</span></div>
+      <div class="hud-item">Score: <span id="score-val">0</span></div>
+      <div class="hud-item">Target Match: <span id="match-val">0%</span></div>
+    </div>
+
+    <canvas id="tideCanvas" width="640" height="360"></canvas>
+
+    <div class="controls-card">
+      <div class="control-group">
+        <label for="phase-slider">Lunar Phase (Sun Alignment):</label>
+        <input type="range" id="phase-slider" min="0" max="1" step="0.01" value="0.5">
+        <span id="phase-desc" class="val-badge">Quarter Moon (Neap Tide)</span>
+      </div>
+
+      <div class="control-group">
+        <label for="dist-slider">Moon Distance (Perigee/Apogee):</label>
+        <input type="range" id="dist-slider" min="0.5" max="1.5" step="0.01" value="1.0">
+        <span id="dist-desc" class="val-badge">Medium Distance</span>
+      </div>
+
+      <div class="btn-group">
+        <button id="btn-audio">🔊 Sound: Off</button>
+        <button id="btn-check" class="primary-btn">Lock In Tide</button>
+      </div>
+    </div>
+
+    <div id="message-box" class="status-msg">Adjust the moon to raise or lower the tide water into the target zone!</div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
