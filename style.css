@@ -1,0 +1,74 @@
+/* style.css - basic layout and canvas styling for Lunar Tides Challenge */
+
+/* Reset some basic margins/padding */
+body, h1, p, div, canvas {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: sans-serif;
+  background-color: #0a0a0a; /* very dark background for the whole page */
+  color: #e0e0e0;
+  line-height: 1.4;
+}
+
+#game-container {
+  max-width: 680px;
+  margin: 0 auto; /* centre horizontally */
+  padding: 1rem;
+  text-align: center;
+}
+
+header h1 {
+  margin-bottom: 0.2rem;
+  font-size: 2rem;
+}
+
+header .subtitle {
+  margin-bottom: 1rem;
+  font-size: 1rem;
+  color: #a0a0a0;
+}
+
+.hud-panel {
+  display: flex;
+  justify-content: space-around;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+}
+
+canvas#tideCanvas {
+  display: block;
+  margin: 0 auto;
+  background-color: #001d3d; /* dark night‑blue for water background */
+  border: 2px solid #33475b; /* subtle border to make canvas visible */
+}
+
+/* Simple styling for sliders and labels */
+input[type="range"] {
+  width: 80%;
+  margin: 0.5rem 0;
+}
+
+label {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  color: #c0c0c0;
+}
+
+button {
+  background-color: #336699;
+  color: #fff;
+  border: none;
+  padding: 0.5rem 1rem;
+  margin: 0.5rem;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+button:hover {
+  background-color: #5599cc;
+}
