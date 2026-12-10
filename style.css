@@ -1,74 +1,135 @@
-/* style.css - basic layout and canvas styling for Lunar Tides Challenge */
+/* style.css - compact layout and canvas styling for Lunar Tides Challenge */
 
-/* Reset some basic margins/padding */
-body, h1, p, div, canvas {
+* {
+  box-sizing: border-box;
   margin: 0;
   padding: 0;
-  box-sizing: border-box;
 }
 
 body {
-  font-family: sans-serif;
-  background-color: #0a0a0a; /* very dark background for the whole page */
-  color: #e0e0e0;
-  line-height: 1.4;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: #060913;
+  color: #e0e6ed;
+  line-height: 1.2;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100vh;
+  padding: 8px;
 }
 
 #game-container {
-  max-width: 680px;
-  margin: 0 auto; /* centre horizontally */
-  padding: 1rem;
+  width: 100%;
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 8px 12px 14px;
   text-align: center;
+  background: rgba(14, 22, 38, 0.7);
+  border: 1px solid #1f2f4d;
+  border-radius: 8px;
 }
 
 header h1 {
-  margin-bottom: 0.2rem;
-  font-size: 2rem;
+  margin-bottom: 2px;
+  font-size: 1.35rem;
+  letter-spacing: 0.5px;
+  color: #f6f8fa;
 }
 
 header .subtitle {
-  margin-bottom: 1rem;
-  font-size: 1rem;
-  color: #a0a0a0;
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+  color: #8da2c0;
 }
 
 .hud-panel {
   display: flex;
   justify-content: space-around;
-  margin-bottom: 1rem;
-  font-size: 0.9rem;
+  margin-bottom: 6px;
+  padding: 4px 8px;
+  background: #0b1324;
+  border-radius: 6px;
+  border: 1px solid #1c2b48;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.hud-panel span {
+  color: #ffd166;
+  font-weight: bold;
 }
 
 canvas#tideCanvas {
   display: block;
-  margin: 0 auto;
-  background-color: #001d3d; /* dark night‑blue for water background */
-  border: 2px solid #33475b; /* subtle border to make canvas visible */
+  margin: 0 auto 6px;
+  max-width: 100%;
+  height: auto;
+  background-color: #030814;
+  border: 2px solid #23375c;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 
-/* Simple styling for sliders and labels */
-input[type="range"] {
-  width: 80%;
-  margin: 0.5rem 0;
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.control-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
 }
 
 label {
   display: block;
-  margin-top: 0.5rem;
-  font-size: 0.9rem;
-  color: #c0c0c0;
+  font-size: 0.78rem;
+  color: #a9bece;
+}
+
+input[type="range"] {
+  width: 82%;
+  max-width: 440px;
+  margin: 2px 0;
+  cursor: pointer;
+  accent-color: #4cc9f0;
+}
+
+.button-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
 }
 
 button {
-  background-color: #336699;
-  color: #fff;
-  border: none;
-  padding: 0.5rem 1rem;
-  margin: 0.5rem;
+  background: linear-gradient(180deg, #2b5c92, #1b3d63);
+  color: #f0f6fc;
+  border: 1px solid #4a7bb0;
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border-radius: 5px;
   cursor: pointer;
-  border-radius: 4px;
+  transition: background 0.15s ease, transform 0.05s ease;
 }
 
 button:hover {
-  background-color: #5599cc;
+  background: linear-gradient(180deg, #3875ba, #234d7d);
+}
+
+button:active {
+  transform: scale(0.98);
+}
+
+#lock-btn {
+  background: linear-gradient(180deg, #2e8b57, #1c5937);
+  border-color: #4ade80;
+}
+
+#lock-btn:hover {
+  background: linear-gradient(180deg, #3aa76a, #236f45);
 }
