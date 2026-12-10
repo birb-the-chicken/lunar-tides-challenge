@@ -19,17 +19,17 @@
       <div class="hud-item">Target Match: <span id="match-val">0%</span></div>
     </div>
 
-    <canvas id="tideCanvas" width="640" height="360"></canvas>
+    <canvas id="tideCanvas" width="640" height="300"></canvas>
 
     <div class="controls-card">
       <div class="control-group">
-        <label for="phase-slider">Lunar Phase (Sun Alignment):</label>
+        <label for="phase-slider">Lunar Phase:</label>
         <input type="range" id="phase-slider" min="0" max="1" step="0.01" value="0.5">
-        <span id="phase-desc" class="val-badge">Quarter Moon (Neap Tide)</span>
+        <span id="phase-desc" class="val-badge">Quarter Moon</span>
       </div>
 
       <div class="control-group">
-        <label for="dist-slider">Moon Distance (Perigee/Apogee):</label>
+        <label for="dist-slider">Moon Distance:</label>
         <input type="range" id="dist-slider" min="0.5" max="1.5" step="0.01" value="1.0">
         <span id="dist-desc" class="val-badge">Medium Distance</span>
       </div>
@@ -40,7 +40,7 @@
       </div>
     </div>
 
-    <div id="message-box" class="status-msg">Adjust the moon to raise or lower the tide water into the target zone!</div>
+    <div id="message-box" class="status-msg">Adjust the moon to match the target tide!</div>
   </div>
 
   <script src="game.js"></script>
