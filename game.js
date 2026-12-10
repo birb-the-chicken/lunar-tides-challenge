@@ -85,8 +85,23 @@ function calculateMatch(currentAmp) {
 
 if (lockBtn) {
   lockBtn.addEventListener('click', () => {
-    if (currentMatch >= 75) {
-      const earned = currentMatch * level * 10;
+    let finalPct = currentMatch;
+    const rockCount = 2 + Math.min(level, 4);
+    let coveredRocks = 0;
+    for (let i = 0; i < rockCount; i++) {
+      const rx = 80 + i * 90;
+      const ry = 180 + (i % 2) * 6;
+      const waterYAtRock = 170 - currentMatchAmplitude * 35 * Math.sin(rx * 0.02 + t) - Math.cos(rx * 0.01 + t * 0.4) * 8;
+      if (waterYAtRock <= ry) {
+        coveredRocks++;
+      }
+    }
+    if (coveredRocks > 0) {
+      finalPct = Math.max(0, finalPct - coveredRocks * 10);
+    }
+    
+    if (finalPct >= 75) {
+      const earned = finalPct * level * 10;
       score += earned;
       level += 1;
       if (levelVal) levelVal.textContent = level;
@@ -129,6 +144,8 @@ function drawMoon(phase, dist) {
   ctx.restore();
 }
 
+let currentMatchAmplitude = 0;
+
 function loop() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   
@@ -138,23 +155,10 @@ function loop() {
   const phase = parseFloat(phaseSlider.value);
   const dist = parseFloat(distSlider.value);
   const amp = (1.6 - dist * 0.5) * (0.45 + Math.abs(phase - 0.5) * 1.1);
+  currentMatchAmplitude = amp;
   
   currentMatch = calculateMatch(amp);
   if (matchVal) matchVal.textContent = currentMatch + '%';
-
-  ctx.save();
-  ctx.fillStyle = '#4a5568';
-  const rockCount = 2 + Math.min(level, 4);
-  for (let i = 0; i < rockCount; i++) {
-    const rx = 80 + i * 90;
-    const ry = 180 + (i % 2) * 6;
-    const rw = 14 + (i % 3) * 4;
-    const rh = 10 + (i % 2) * 4;
-    ctx.beginPath();
-    ctx.ellipse(rx, ry, rw, rh, 0, Math.PI, 0);
-    ctx.fill();
-  }
-  ctx.restore();
 
   drawMoon(phase, dist);
 
@@ -186,6 +190,20 @@ function loop() {
   ctx.lineTo(canvas.width, canvas.height);
   ctx.closePath();
   ctx.fill();
+
+  ctx.save();
+  ctx.fillStyle = '#4a5568';
+  const rockCount = 2 + Math.min(level, 4);
+  for (let i = 0; i < rockCount; i++) {
+    const rx = 80 + i * 90;
+    const ry = 180 + (i % 2) * 6;
+    const rw = 14 + (i % 3) * 4;
+    const rh = 10 + (i % 2) * 4;
+    ctx.beginPath();
+    ctx.ellipse(rx, ry, rw, rh, 0, Math.PI, 0);
+    ctx.fill();
+  }
+  ctx.restore();
 
   if (level >= 3) {
     ctx.save();
