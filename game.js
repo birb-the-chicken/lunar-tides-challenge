@@ -92,7 +92,7 @@ if (lockBtn) {
     let coveredRocks = 0;
     for (let i = 0; i < rockCount; i++) {
       const rx = 80 + i * 90;
-      const ry = 195 + (i % 2) * 6;
+      const ry = 115 + (i % 2) * 6;
       const waterYAtRock = 150 - (currentMatchAmplitude + windStrength) * 35 * Math.sin(rx * 0.02 + t) - Math.cos(rx * 0.01 + t * 0.4) * 8;
       if (waterYAtRock <= ry) {
         coveredRocks++;
@@ -209,7 +209,7 @@ function loop() {
   const rockCount = 2 + Math.min(level, 4);
   for (let i = 0; i < rockCount; i++) {
     const rx = 80 + i * 90;
-    const ry = 195 + (i % 2) * 6;
+    const ry = 115 + (i % 2) * 6;
     const rw = 14 + (i % 3) * 4;
     const rh = 10 + (i % 2) * 4;
     ctx.beginPath();
