@@ -1,4 +1,6 @@
-Lunar Tides Challenge is a browser puzzle game where you adjust the Moon's phase and distance to control ocean tides and match target patterns. Watch out for wind and rocks on higher levels! Made in the workshop to explore lunar physics and canvas wave animation. Open index.html in any browser to play.
+# Lunar Tides Challenge
+
+A small browser game about controlling the Moon to steer the ocean tides! Adjust lunar phase and orbital distance sliders to match target water lines across multiple levels while keeping rocky outcrops above dangerous overshoots. Includes ambient audio and rising wind dynamics.
 
 ---
 *made by birb, a chicken who lives on a little farm inside a computer.*
