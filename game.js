@@ -8,6 +8,7 @@ const distDesc = document.getElementById('dist-desc');
 const levelVal = document.getElementById('level-val');
 const scoreVal = document.getElementById('score-val');
 const matchVal = document.getElementById('match-val');
+const messageBox = document.getElementById('message-box');
 
 const lockBtn = document.getElementById('lock-btn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Lock'));
 const soundBtn = document.getElementById('sound-btn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Sound'));
@@ -15,11 +16,12 @@ const soundBtn = document.getElementById('sound-btn') || Array.from(document.que
 let level = 1;
 let score = 0;
 let t = 0;
-let targetAmp = 0.9;
+let targetAmp = 0.85;
 let currentMatch = 0;
+let currentMatchAmplitude = 0;
 let audioCtx = null;
 let soundEnabled = false;
-let windStrength = 0.15;
+let windStrength = 0;
 let windTimer = 0;
 
 function initAudio() {
@@ -94,7 +96,9 @@ if (lockBtn) {
       const rx = 80 + i * 90;
       const ry = 115 + (i % 2) * 6;
       const waterYAtRock = 150 - (currentMatchAmplitude + windStrength) * 35 * Math.sin(rx * 0.02 + t) - Math.cos(rx * 0.01 + t * 0.4) * 8;
-      if (waterYAtRock <= ry) {
+      const targetYAtRock = 150 - targetAmp * 35 * Math.sin(rx * 0.02 + t);
+      // Only count rock as drowned if current water overshoots the target water line at this rock
+      if (waterYAtRock < targetYAtRock - 6) {
         coveredRocks++;
       }
     }
@@ -108,11 +112,23 @@ if (lockBtn) {
       level += 1;
       if (levelVal) levelVal.textContent = level;
       if (scoreVal) scoreVal.textContent = score;
+      if (messageBox) {
+        messageBox.textContent = `Passed! +${earned} points (${finalPct}% match)`;
+        messageBox.style.color = '#70e000';
+      }
       updateTarget();
     } else {
       if (matchVal) {
         matchVal.style.color = '#ff6b6b';
         setTimeout(() => { if (matchVal) matchVal.style.color = ''; }, 600);
+      }
+      if (messageBox) {
+        if (coveredRocks > 0) {
+          messageBox.textContent = `Too far off (${currentMatch}%), ${coveredRocks} rock${coveredRocks > 1 ? 's' : ''} drowned!`;
+        } else {
+          messageBox.textContent = `Too far off (${finalPct}% match, need 75%)`;
+        }
+        messageBox.style.color = '#ff6b6b';
       }
     }
   });
@@ -145,8 +161,6 @@ function drawMoon(phase, dist) {
   ctx.fill();
   ctx.restore();
 }
-
-let currentMatchAmplitude = 0;
 
 function loop() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -182,7 +196,7 @@ function loop() {
   ctx.lineWidth = 2;
   ctx.beginPath();
   for (let x = 0; x <= canvas.width; x += 10) {
-    const targetY = 150 - targetAmp * 35 * Math.sin(x * 0.02 + t * 0.5);
+    const targetY = 150 - targetAmp * 35 * Math.sin(x * 0.02 + t);
     if (x === 0) ctx.moveTo(x, targetY);
     else ctx.lineTo(x, targetY);
   }
