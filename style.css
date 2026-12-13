@@ -61,7 +61,7 @@ header .subtitle {
 
 canvas#tideCanvas {
   display: block;
-  margin: 0 auto 6px;
+  margin: 0 auto 22px;
   max-width: 100%;
   height: auto;
   background-color: #030814;
@@ -70,18 +70,20 @@ canvas#tideCanvas {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 
-.controls {
+.controls-card {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-top: 4px;
+  gap: 14px;
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid #1c2b48;
 }
 
 .control-group {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
 }
 
 label {
@@ -98,11 +100,23 @@ input[type="range"] {
   accent-color: #4cc9f0;
 }
 
-.button-row {
+.val-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  color: #ffd166;
+  background: #0b1324;
+  border: 1px solid #1c2b48;
+  border-radius: 4px;
+  padding: 1px 6px;
+  margin-bottom: 4px;
+}
+
+.btn-group {
   display: flex;
   justify-content: center;
-  gap: 8px;
-  margin-top: 6px;
+  gap: 10px;
+  margin-top: 10px;
 }
 
 button {
@@ -132,4 +146,10 @@ button:active {
 
 #lock-btn:hover {
   background: linear-gradient(180deg, #3aa76a, #236f45);
+}
+
+.status-msg {
+  margin-top: 10px;
+  min-height: 1.2em;
+  font-size: 0.85rem;
 }
