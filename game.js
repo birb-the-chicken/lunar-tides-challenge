@@ -24,6 +24,14 @@ let soundEnabled = false;
 let windStrength = 0;
 let windTimer = 0;
 
+// splash particles
+const particles = [];
+const MAX_PARTICLES = 220;
+const rockPrevY = [];
+const rockSplashCool = [];
+// crab mood per rock: -1 panic, 0 calm, 1 celebrate (eased over time)
+const crabMood = [];
+
 function initAudio() {
   if (!audioCtx) {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -87,25 +95,156 @@ function calculateMatch(currentAmp) {
   return pct;
 }
 
+// water surface height at canvas x for a given amplitude (same formula for water and target)
+function waterY(x, amp) {
+  return 150 - amp * 35 * Math.sin(x * 0.02 + t) - Math.cos(x * 0.01 + t * 0.4) * 8;
+}
+
+// target line uses the exact same formula as the water, so they can be compared fairly
+function targetWaterY(x) {
+  return waterY(x, targetAmp);
+}
+
+// a rock is drowned only when the real water sits ABOVE the target line at that rock
+// (a high target tide is fine as long as you reach it; overshooting it is what drowns rocks)
+function rockDrowned(rx, amp) {
+  return waterY(rx, amp) < targetWaterY(rx) - 2;
+}
+
+// spawn a burst of spray particles at (x, y)
+function spawnSplash(x, y, count, power) {
+  for (let k = 0; k < count && particles.length < MAX_PARTICLES; k++) {
+    const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.8;
+    const sp = power * (0.5 + Math.random() * 0.9);
+    particles.push({
+      x: x + (Math.random() - 0.5) * 6,
+      y: y,
+      vx: Math.cos(ang) * sp,
+      vy: Math.sin(ang) * sp,
+      life: 0,
+      max: 22 + Math.random() * 24,
+      size: 1.2 + Math.random() * 2.2
+    });
+  }
+}
+
+function updateParticles() {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.vy += 0.18;
+    p.vx *= 0.99;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life += 1;
+    if (p.life >= p.max || p.y > canvas.height) {
+      particles.splice(i, 1);
+    }
+  }
+}
+
+function drawParticles() {
+  ctx.save();
+  ctx.fillStyle = '#bde7ff';
+  for (const p of particles) {
+    const a = 1 - p.life / p.max;
+    ctx.globalAlpha = Math.max(0, a) * 0.9;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * (0.6 + 0.4 * a), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// little crab sitting on a rock top: panics when the water reaches it, celebrates when the tide is on target
+function drawCrab(cx, by, m) {
+  const bob = m > 0.3 ? Math.abs(Math.sin(t * 6)) * 4 : 0;
+  const jit = m < -0.3 ? Math.sin(t * 45) * 1.2 : 0;
+  const x = cx + jit;
+  const y = by - 5 - bob;
+  const armUp = m > 0.3;
+  const armOut = m < -0.3;
+  ctx.save();
+  ctx.strokeStyle = '#c2410c';
+  ctx.fillStyle = '#e4572e';
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = 'round';
+  // legs
+  ctx.beginPath();
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 2; k++) {
+      ctx.moveTo(x + side * 4, y + 1 + k * 2);
+      ctx.lineTo(x + side * 9, y + 3 + k * 2.5);
+    }
+  }
+  ctx.stroke();
+  // arms and claws
+  for (const side of [-1, 1]) {
+    const ex = x + side * (armUp ? 8 : (armOut ? 11 : 10));
+    const ey = armUp ? y - 9 : (armOut ? y - 3 : y + 1);
+    ctx.beginPath();
+    ctx.moveTo(x + side * 5, y);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(ex, ey, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // body
+  ctx.beginPath();
+  ctx.ellipse(x, y, 6, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // eyes on stalks
+  for (const side of [-1, 1]) {
+    const ex = x + side * 3.5;
+    const ey = y - 7.5;
+    ctx.beginPath();
+    ctx.moveTo(x + side * 2.5, y - 2);
+    ctx.lineTo(ex, ey + 1.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.fillStyle = '#ffffff';
+    ctx.arc(ex, ey, armOut ? 2 : 1.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.fillStyle = '#111827';
+    ctx.arc(ex + side * 0.3, ey + (armOut ? 0.4 : 0), 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // mouth: smile when celebrating
+  if (m > 0.3) {
+    ctx.beginPath();
+    ctx.strokeStyle = '#111827';
+    ctx.arc(x, y + 0.5, 2, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+  }
+  // emote above the head
+  ctx.textAlign = 'center';
+  if (m < -0.3) {
+    ctx.fillStyle = '#ff6b6b';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('!', x, y - 15);
+  } else if (m > 0.3) {
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText('★', x + Math.sin(t * 4) * 3, y - 14 - bob);
+  }
+  ctx.restore();
+}
+
 if (lockBtn) {
   lockBtn.addEventListener('click', () => {
     let finalPct = currentMatch;
     const rockCount = 2 + Math.min(level, 4);
     let coveredRocks = 0;
+    const lockAmp = currentMatchAmplitude + windStrength;
     for (let i = 0; i < rockCount; i++) {
       const rx = 80 + i * 90;
-      const ry = 115 + (i % 2) * 6;
-      const waterYAtRock = 150 - (currentMatchAmplitude + windStrength) * 35 * Math.sin(rx * 0.02 + t) - Math.cos(rx * 0.01 + t * 0.4) * 8;
-      const targetYAtRock = 150 - targetAmp * 35 * Math.sin(rx * 0.02 + t);
-      // Only count rock as drowned if current water overshoots the target water line at this rock
-      if (waterYAtRock < targetYAtRock - 6) {
-        coveredRocks++;
-      }
+      if (rockDrowned(rx, lockAmp)) coveredRocks++;
     }
     if (coveredRocks > 0) {
       finalPct = Math.max(0, finalPct - coveredRocks * 10);
     }
-    
+
     if (finalPct >= 75) {
       const earned = finalPct * level * 10;
       score += earned;
@@ -124,7 +263,7 @@ if (lockBtn) {
       }
       if (messageBox) {
         if (coveredRocks > 0) {
-          messageBox.textContent = `Too far off (${currentMatch}%), ${coveredRocks} rock${coveredRocks > 1 ? 's' : ''} drowned!`;
+          messageBox.textContent = `Too far off (${finalPct}%), ${coveredRocks} rock${coveredRocks > 1 ? 's' : ''} drowned!`;
         } else {
           messageBox.textContent = `Too far off (${finalPct}% match, need 75%)`;
         }
@@ -138,7 +277,7 @@ function drawMoon(phase, dist) {
   const moonX = canvas.width - 50;
   const moonY = 45;
   const radius = 18 / dist;
-  
+
   ctx.save();
   ctx.beginPath();
   ctx.arc(moonX, moonY, radius, 0, Math.PI * 2);
@@ -164,7 +303,7 @@ function drawMoon(phase, dist) {
 
 function loop() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  
+
   ctx.fillStyle = '#07101e';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -177,28 +316,29 @@ function loop() {
   } else {
     windStrength = 0;
   }
-  
+
   const phase = parseFloat(phaseSlider.value);
   const dist = parseFloat(distSlider.value);
   let amp = (1.6 - dist * 0.5) * (0.45 + Math.abs(phase - 0.5) * 1.1);
   currentMatchAmplitude = amp;
 
   const effectiveAmp = amp + windStrength;
-  
+
   currentMatch = calculateMatch(effectiveAmp);
   if (matchVal) matchVal.textContent = currentMatch + '%';
 
   drawMoon(phase, dist);
 
+  // dashed target line, same formula as the water
   ctx.save();
   ctx.strokeStyle = 'rgba(255, 215, 0, 0.55)';
   ctx.setLineDash([6, 6]);
   ctx.lineWidth = 2;
   ctx.beginPath();
   for (let x = 0; x <= canvas.width; x += 10) {
-    const targetY = 150 - targetAmp * 35 * Math.sin(x * 0.02 + t);
-    if (x === 0) ctx.moveTo(x, targetY);
-    else ctx.lineTo(x, targetY);
+    const ty = targetWaterY(x);
+    if (x === 0) ctx.moveTo(x, ty);
+    else ctx.lineTo(x, ty);
   }
   ctx.stroke();
   ctx.restore();
@@ -211,26 +351,78 @@ function loop() {
   ctx.beginPath();
   ctx.moveTo(0, canvas.height);
   for (let x = 0; x <= canvas.width; x += 5) {
-    const y = 150 - effectiveAmp * 35 * Math.sin(x * 0.02 + t) - Math.cos(x * 0.01 + t * 0.4) * 8;
-    ctx.lineTo(x, y);
+    ctx.lineTo(x, waterY(x, effectiveAmp));
   }
   ctx.lineTo(canvas.width, canvas.height);
   ctx.closePath();
   ctx.fill();
 
-  ctx.save();
-  ctx.fillStyle = '#4a5568';
+  // rocks: drawn in front of the water, body runs down to the seabed
   const rockCount = 2 + Math.min(level, 4);
   for (let i = 0; i < rockCount; i++) {
     const rx = 80 + i * 90;
     const ry = 115 + (i % 2) * 6;
     const rw = 14 + (i % 3) * 4;
     const rh = 10 + (i % 2) * 4;
+    ctx.save();
+    ctx.fillStyle = '#4a5568';
+    // rounded top (sticks out of the water)
     ctx.beginPath();
     ctx.ellipse(rx, ry, rw, rh, 0, Math.PI, 0);
     ctx.fill();
+    // body from the top down to the seabed
+    ctx.fillRect(rx - rw, ry, rw * 2, canvas.height - ry);
+    // darker side shading for a bit of depth
+    ctx.fillStyle = '#374151';
+    ctx.fillRect(rx + rw * 0.4, ry, rw * 0.6, canvas.height - ry);
+    // submerged part gets tinted by the water
+    const wy = waterY(rx, effectiveAmp);
+    if (wy < canvas.height) {
+      ctx.fillStyle = 'rgba(2, 62, 138, 0.55)';
+      ctx.fillRect(rx - rw - 1, wy, rw * 2 + 2, canvas.height - wy);
+    }
+    // red warning ring when the water is currently above the target at this rock
+    if (rockDrowned(rx, effectiveAmp)) {
+      ctx.strokeStyle = '#ff6b6b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(rx, ry - rh - 4, 4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // crab on the rock top: panics when the water reaches it, celebrates when the tide hits the target
+    let goal = 0;
+    const tY = targetWaterY(rx);
+    if (rockDrowned(rx, effectiveAmp) || wy < ry - rh + 4) goal = -1;
+    else if (Math.abs(wy - tY) < 8) goal = 1;
+    if (crabMood[i] === undefined) crabMood[i] = 0;
+    crabMood[i] += (goal - crabMood[i]) * 0.08;
+    drawCrab(rx, ry - rh, crabMood[i]);
+
+    // splash when the surface rises up over the rock top
+    if (rockSplashCool[i] === undefined) rockSplashCool[i] = 0;
+    if (rockPrevY[i] !== undefined) {
+      if (rockPrevY[i] > ry && wy <= ry && rockSplashCool[i] <= 0) {
+        spawnSplash(rx, ry - 2, 16, 3.2);
+        rockSplashCool[i] = 25;
+      }
+    }
+    rockPrevY[i] = wy;
+    if (rockSplashCool[i] > 0) rockSplashCool[i] -= 1;
   }
-  ctx.restore();
+
+  // occasional spray off the crests of the waves
+  if (Math.random() < 0.12) {
+    const sx = Math.random() * canvas.width;
+    const sy = waterY(sx, effectiveAmp);
+    if (sy < 125) {
+      spawnSplash(sx, sy, 4, 1.8);
+    }
+  }
+
+  updateParticles();
+  drawParticles();
 
   if (level >= 3) {
     ctx.save();
@@ -240,7 +432,7 @@ function loop() {
     ctx.fillText('Wind: ' + dir + ' ' + Math.abs(Math.round(windStrength * 100)), 12, 24);
     ctx.restore();
   }
-  
+
   t += 0.03;
   requestAnimationFrame(loop);
 }
