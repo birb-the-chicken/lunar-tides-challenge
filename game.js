@@ -24,6 +24,10 @@ let soundEnabled = false;
 let windStrength = 0;
 let windTimer = 0;
 
+// match tuning: an amplitude miss of MAX_DIFF scores 0%, and PASS_PCT is the bar to lock in
+const MAX_DIFF = 0.5;
+const PASS_PCT = 75;
+
 // splash particles
 const particles = [];
 const MAX_PARTICLES = 220;
@@ -88,10 +92,10 @@ phaseSlider.addEventListener('input', updateDescriptions);
 distSlider.addEventListener('input', updateDescriptions);
 updateDescriptions();
 
+// a miss of MAX_DIFF or more counts as 0% match, so 75% means the tide is really close to the target
 function calculateMatch(currentAmp) {
-  const maxDiff = 1.2;
   const diff = Math.abs(currentAmp - targetAmp);
-  const pct = Math.max(0, Math.min(100, Math.round((1 - diff / maxDiff) * 100)));
+  const pct = Math.max(0, Math.min(100, Math.round((1 - diff / MAX_DIFF) * 100)));
   return pct;
 }
 
@@ -245,7 +249,7 @@ if (lockBtn) {
       finalPct = Math.max(0, finalPct - coveredRocks * 10);
     }
 
-    if (finalPct >= 75) {
+    if (finalPct >= PASS_PCT) {
       const earned = finalPct * level * 10;
       score += earned;
       level += 1;
@@ -257,15 +261,14 @@ if (lockBtn) {
       }
       updateTarget();
     } else {
-      if (matchVal) {
-        matchVal.style.color = '#ff6b6b';
-        setTimeout(() => { if (matchVal) matchVal.style.color = ''; }, 600);
-      }
+      // tell the player which way to nudge the moon, so the miss is readable
+      const diffAmp = lockAmp - targetAmp;
+      const hint = Math.abs(diffAmp) < 0.05 ? 'very close, fine-tune' : (diffAmp > 0 ? 'tide too high' : 'tide too low');
       if (messageBox) {
         if (coveredRocks > 0) {
-          messageBox.textContent = `Too far off (${finalPct}%), ${coveredRocks} rock${coveredRocks > 1 ? 's' : ''} drowned!`;
+          messageBox.textContent = `Too far off (${finalPct}%, ${hint}), ${coveredRocks} rock${coveredRocks > 1 ? 's' : ''} drowned!`;
         } else {
-          messageBox.textContent = `Too far off (${finalPct}% match, need 75%)`;
+          messageBox.textContent = `Too far off (${finalPct}% match, ${hint}, need ${PASS_PCT}%)`;
         }
         messageBox.style.color = '#ff6b6b';
       }
@@ -325,7 +328,11 @@ function loop() {
   const effectiveAmp = amp + windStrength;
 
   currentMatch = calculateMatch(effectiveAmp);
-  if (matchVal) matchVal.textContent = currentMatch + '%';
+  if (matchVal) {
+    matchVal.textContent = currentMatch + '%';
+    // green only when the match really passes the bar
+    matchVal.style.color = currentMatch >= PASS_PCT ? '#70e000' : '';
+  }
 
   drawMoon(phase, dist);
 
@@ -391,10 +398,11 @@ function loop() {
     }
     ctx.restore();
 
-    // crab on the rock top: panics when the water reaches it, celebrates when the tide hits the target
+    // crab on the rock top: panics only when the water actually reaches the crab's perch
+    // (overshooting the target is still counted for the score via rockDrowned, not the crab)
     let goal = 0;
     const tY = targetWaterY(rx);
-    if (rockDrowned(rx, effectiveAmp) || wy < ry - rh + 4) goal = -1;
+    if (wy < ry - rh + 4) goal = -1;
     else if (Math.abs(wy - tY) < 8) goal = 1;
     if (crabMood[i] === undefined) crabMood[i] = 0;
     crabMood[i] += (goal - crabMood[i]) * 0.08;
