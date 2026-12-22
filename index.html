@@ -43,7 +43,7 @@
     <div id="message-box" class="status-msg">Adjust the moon to match the target tide!</div>
 
     <div id="next-card" hidden style="margin-top:10px;padding:10px;border:1px solid #70e000;border-radius:8px;background:rgba(112,224,0,0.08);">
-      <p style="margin-bottom:8px;color:#d9f99d;font-weight:600;">Tide tamed! Ready for the next one?</p>
+      <p id="next-text" style="margin-bottom:8px;color:#d9f99d;font-weight:600;">Tide tamed! Ready for the next one?</p>
       <button id="next-btn" style="background:linear-gradient(180deg,#e0a800,#a67c00);border-color:#ffd166;">Next Level ▶</button>
     </div>
   </div>
@@ -54,13 +54,17 @@
       var msg = document.getElementById('message-box');
       var card = document.getElementById('next-card');
       var nextBtn = document.getElementById('next-btn');
+      var nextText = document.getElementById('next-text');
       var phaseEl = document.getElementById('phase-slider');
       var distEl = document.getElementById('dist-slider');
 
-      // show the Next Level card only when the game has just passed a level
+      // the card shows only right after a pass; it names the level just cleared and the one coming next
       function syncCard() {
         var passed = msg.textContent.indexOf('Passed!') === 0;
         card.hidden = !passed;
+        if (passed && typeof level !== 'undefined') {
+          nextText.textContent = 'Level ' + (level - 1) + ' tamed! Ready for level ' + level + '?';
+        }
       }
       if (window.MutationObserver) {
         new MutationObserver(syncCard).observe(msg, { childList: true, characterData: true, subtree: true });
@@ -71,9 +75,12 @@
         card.hidden = true;
         phaseEl.value = '0.5';
         distEl.value = '1.0';
-        if (typeof updateDescriptions === 'function') updateDescriptions(false);
+        // fire real input events so the moon, the readout badges and the tone all update the same way as a slider move
+        phaseEl.dispatchEvent(new Event('input'));
+        distEl.dispatchEvent(new Event('input'));
         msg.style.color = '';
         msg.textContent = 'Level ' + level + ': match the new target tide!';
+        nextBtn.blur();
       });
     })();
   </script>
