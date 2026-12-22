@@ -21,7 +21,9 @@ let currentMatch = 0;
 let currentMatchAmplitude = 0;
 let audioCtx = null;
 let soundEnabled = false;
+// wind: windTarget is picked every few seconds, windStrength glides toward it every frame (no jumps)
 let windStrength = 0;
+let windTarget = 0;
 let windTimer = 0;
 
 // moon position in the sky, driven by the sliders (and by dragging the moon)
@@ -31,6 +33,9 @@ let dragging = false;
 let hovering = false;
 let hasDragged = false;
 const SKY_LIMIT = 120;
+// moon centre y runs 38 to 78 so it stays above the crabs and rocks
+const MOON_Y_MIN = 38;
+const MOON_Y_RANGE = 40;
 
 // match tuning: an amplitude miss of MAX_DIFF scores 0%, and PASS_PCT is the bar to lock in
 // MAX_DIFF was 1.2 (default sliders gave 70%); 0.5 means default scores ~29% and a real match is needed for 75%
@@ -134,7 +139,7 @@ function moonPosFromSliders() {
   const p = parseFloat(phaseSlider.value);
   const d = parseFloat(distSlider.value);
   moonX = 130 + p * (canvas.width - 170);
-  moonY = 40 + (d - 0.5) * 70;
+  moonY = MOON_Y_MIN + (d - 0.5) * MOON_Y_RANGE;
 }
 
 // convert a pointer event to canvas pixels (the canvas is scaled by CSS)
@@ -149,7 +154,7 @@ function canvasPoint(e) {
 // set both sliders from a point in the sky, the moon then follows them on the next frame
 function setMoonFromPoint(pt) {
   const p = clamp((pt.x - 130) / (canvas.width - 170), 0, 1);
-  const d = 0.5 + clamp((pt.y - 40) / 70, 0, 1);
+  const d = 0.5 + clamp((pt.y - MOON_Y_MIN) / MOON_Y_RANGE, 0, 1);
   phaseSlider.value = p.toFixed(2);
   distSlider.value = d.toFixed(2);
   updateDescriptions(false);
@@ -396,14 +401,14 @@ function drawGrabRing() {
   ctx.restore();
 }
 
-// small hint in the sky until the player has dragged the moon once
+// small hint in the sky until the player has dragged the moon once (12px, brighter so it reads on the dark sky)
 function drawDragHint() {
   if (hasDragged) return;
   ctx.save();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-  ctx.font = '10px sans-serif';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.font = '12px sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('drag the moon: left/right = phase, up/down = distance', canvas.width - 10, 14);
+  ctx.fillText('drag the moon: left/right = phase, up/down = distance', canvas.width - 10, 16);
   ctx.restore();
 }
 
@@ -436,15 +441,19 @@ function loop() {
   ctx.fillStyle = '#07101e';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+  // wind: every few seconds pick a new target, then glide the real strength toward it each frame
+  // gusts start small on level 3 and grow stronger each level, so the wind eases in
   if (level >= 3) {
     windTimer += 1;
     if (windTimer > 150) {
       windTimer = 0;
-      windStrength = (Math.random() - 0.5) * 0.5;
+      const ramp = Math.min(1, (level - 2) / 2);
+      windTarget = (Math.random() - 0.5) * 0.5 * ramp;
     }
   } else {
-    windStrength = 0;
+    windTarget = 0;
   }
+  windStrength += (windTarget - windStrength) * 0.02;
 
   const phase = parseFloat(phaseSlider.value);
   const dist = parseFloat(distSlider.value);
