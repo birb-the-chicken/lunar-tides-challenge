@@ -27,6 +27,14 @@ let windTarget = 0;
 let windTimer = 0;
 // windDrift: the wave pattern slides sideways with the wind (used by waterY, so water, target and rocks all agree)
 let windDrift = 0;
+// gusts: a short sideways push on every level, visual only (it does not change the match score)
+// gustTimer counts down to the next gust; the last 60 frames show a 'Gust coming' warning with the arrow
+let gustTimer = 180;
+let gustLeft = 0;
+let gustDir = 1;
+let gustPower = 0;
+// set when a gust starts; the splash burst is spawned later in the frame, once the water height is known
+let pendingGustSplash = false;
 
 // moon position in the sky, driven by the sliders (and by dragging the moon)
 let moonX = 0;
@@ -453,6 +461,27 @@ function drawHazard(hx, hy) {
   ctx.restore();
 }
 
+// wind streaks across the sky while a gust is blowing: they fade in and out, so the gust is easy to see
+function drawGustStreaks() {
+  if (gustLeft <= 0) return;
+  const fade = Math.max(0, Math.min(1, (240 - gustLeft) / 30, gustLeft / 30));
+  const span = canvas.width + 120;
+  ctx.save();
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  for (let k = 0; k < 9; k++) {
+    const sy = 28 + k * 9;
+    const len = 40 + (k % 3) * 18;
+    const sx = ((((t * 260 * gustDir + k * 97) % span) + span) % span) - 60;
+    ctx.strokeStyle = 'rgba(200, 230, 255, ' + (0.55 * fade).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + len * gustDir, sy);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function loop() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -475,6 +504,25 @@ function loop() {
   // the wind slides the whole wave pattern sideways, slowly, in proportion to its strength
   windDrift += windStrength * 0.15;
 
+  // random gust on every level: every 8 to 15 seconds a sideways push lasts about 4 seconds (visual only, not scored)
+  if (gustLeft > 0) {
+    gustLeft -= 1;
+    gustPower += (gustDir * 0.12 - gustPower) * 0.05;
+  } else {
+    gustPower *= 0.96;
+    gustTimer -= 1;
+    // pick the direction a second ahead, so the warning arrow shows where the gust will push
+    if (gustTimer === 60) {
+      gustDir = Math.random() < 0.5 ? -1 : 1;
+    }
+    if (gustTimer <= 0) {
+      gustLeft = 240;
+      gustTimer = 480 + Math.floor(Math.random() * 420);
+      pendingGustSplash = true;
+    }
+  }
+  windDrift += gustPower;
+
   const phase = parseFloat(phaseSlider.value);
   const dist = parseFloat(distSlider.value);
   let amp = (1.6 - dist * 0.5) * (0.45 + Math.abs(phase - 0.5) * 1.1);
@@ -486,6 +534,20 @@ function loop() {
   if (matchVal) {
     matchVal.textContent = currentMatch + '%';
     matchVal.style.color = currentMatch >= PASS_PCT ? '#70e000' : '';
+  }
+
+  // a gust that just started throws a burst of spray along the surface, so it is felt as well as seen
+  if (pendingGustSplash) {
+    pendingGustSplash = false;
+    for (let k = 0; k < 8; k++) {
+      const sx = 60 + k * 70;
+      spawnSplash(sx, waterY(sx, effectiveAmp), 6, 3);
+    }
+  }
+  // while the gust blows, spray keeps coming off the side it pushes toward, every half second
+  if (gustLeft > 0 && gustLeft % 30 === 0) {
+    const sx = gustDir > 0 ? canvas.width - 20 : 20;
+    spawnSplash(sx, waterY(sx, effectiveAmp), 5, 2.5);
   }
 
   moonPosFromSliders();
@@ -554,7 +616,8 @@ function loop() {
     else if (currentMatch >= PASS_PCT && Math.abs(wy - tY) < 8) goal = 1;
     if (crabMood[i] === undefined) crabMood[i] = 0;
     crabMood[i] += (goal - crabMood[i]) * 0.08;
-    drawCrab(rx + shake, ry - rh, crabMood[i]);
+    // the crab leans into the gust while it blows, so the push shows on the rocks too
+    drawCrab(rx + shake + gustPower * 14, ry - rh, crabMood[i]);
 
     if (rockSplashCool[i] === undefined) rockSplashCool[i] = 0;
     if (rockPrevY[i] !== undefined) {
@@ -577,6 +640,7 @@ function loop() {
 
   updateParticles();
   drawParticles();
+  drawGustStreaks();
 
   if (level >= 3) {
     ctx.save();
@@ -584,6 +648,23 @@ function loop() {
     ctx.font = 'bold 12px sans-serif';
     const dir = windStrength >= 0 ? '↑' : '↓';
     ctx.fillText('Wind: ' + dir + ' ' + Math.abs(Math.round(windStrength * 100)), 12, 24);
+    ctx.restore();
+  }
+
+  // gust label: bright while blowing, pulsing warning in the second before it starts
+  if (gustLeft > 0) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(200, 230, 255, 0.98)';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('GUST ' + (gustDir > 0 ? '→' : '←'), canvas.width - 12, 44);
+    ctx.restore();
+  } else if (gustTimer <= 60) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 214, 10, ' + (0.6 + 0.4 * Math.abs(Math.sin(t * 10))).toFixed(3) + ')';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('gust coming ' + (gustDir > 0 ? '→' : '←'), canvas.width - 12, 44);
     ctx.restore();
   }
 
