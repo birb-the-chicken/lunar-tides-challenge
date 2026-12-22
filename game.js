@@ -25,20 +25,24 @@ let soundEnabled = false;
 let windStrength = 0;
 let windTarget = 0;
 let windTimer = 0;
+// windDrift: the wave pattern slides sideways with the wind (used by waterY, so water, target and rocks all agree)
+let windDrift = 0;
 
 // moon position in the sky, driven by the sliders (and by dragging the moon)
 let moonX = 0;
 let moonY = 0;
 let dragging = false;
 let hovering = false;
+// hasDragged only turns true after a real drag across the sky, so the hint stays until then
 let hasDragged = false;
+let dragStartX = 0;
+let dragStartY = 0;
 const SKY_LIMIT = 120;
 // moon centre y runs 38 to 78 so it stays above the crabs and rocks
 const MOON_Y_MIN = 38;
 const MOON_Y_RANGE = 40;
 
 // match tuning: an amplitude miss of MAX_DIFF scores 0%, and PASS_PCT is the bar to lock in
-// MAX_DIFF was 1.2 (default sliders gave 70%); 0.5 means default scores ~29% and a real match is needed for 75%
 const MAX_DIFF = 0.5;
 const PASS_PCT = 75;
 
@@ -118,9 +122,10 @@ function calculateMatch(currentAmp) {
   return pct;
 }
 
-// water surface height at canvas x for a given amplitude (same formula for water and target)
+// water surface height at canvas x for a given amplitude (same formula for water, target and rocks)
 function waterY(x, amp) {
-  return 150 - amp * 35 * Math.sin(x * 0.02 + t) - Math.cos(x * 0.01 + t * 0.4) * 8;
+  const ph = t + windDrift;
+  return 150 - amp * 35 * Math.sin(x * 0.02 + ph) - Math.cos(x * 0.01 + ph * 0.4) * 8;
 }
 
 // target line uses the exact same formula as the water, so they can be compared fairly
@@ -129,7 +134,6 @@ function targetWaterY(x) {
 }
 
 // a rock is drowned only when the tide is bigger than the target AND the real water sits above the target line there
-// (a too-low tide can never drown a rock, it just sits above the target line in a wave trough)
 function rockDrowned(rx, amp) {
   return amp > targetAmp && waterY(rx, amp) < targetWaterY(rx) - 2;
 }
@@ -167,7 +171,8 @@ canvas.addEventListener('pointerdown', (e) => {
   const pt = canvasPoint(e);
   if (pt.y > SKY_LIMIT) return;
   dragging = true;
-  hasDragged = true;
+  dragStartX = pt.x;
+  dragStartY = pt.y;
   canvas.setPointerCapture(e.pointerId);
   canvas.style.cursor = 'grabbing';
   setMoonFromPoint(pt);
@@ -176,10 +181,13 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   const pt = canvasPoint(e);
   if (dragging) {
+    // only a real drag of about 12 canvas pixels counts, so a click alone keeps the hint visible
+    if (!hasDragged && Math.hypot(pt.x - dragStartX, pt.y - dragStartY) > 12) {
+      hasDragged = true;
+    }
     setMoonFromPoint(pt);
     return;
   }
-  // highlight the moon when the pointer is over it (or just above the sky strip)
   hovering = Math.hypot(pt.x - moonX, pt.y - moonY) < moonRadius() + 10;
   canvas.style.cursor = pt.y <= SKY_LIMIT ? 'grab' : 'default';
 });
@@ -258,7 +266,6 @@ function drawCrab(cx, by, m) {
   ctx.fillStyle = '#e4572e';
   ctx.lineWidth = 1.5;
   ctx.lineCap = 'round';
-  // legs
   ctx.beginPath();
   for (const side of [-1, 1]) {
     for (let k = 0; k < 2; k++) {
@@ -267,7 +274,6 @@ function drawCrab(cx, by, m) {
     }
   }
   ctx.stroke();
-  // arms and claws
   for (const side of [-1, 1]) {
     const ex = x + side * (armUp ? 8 : (armOut ? 11 : 10));
     const ey = armUp ? y - 9 : (armOut ? y - 3 : y + 1);
@@ -279,11 +285,9 @@ function drawCrab(cx, by, m) {
     ctx.arc(ex, ey, 2.4, 0, Math.PI * 2);
     ctx.fill();
   }
-  // body
   ctx.beginPath();
   ctx.ellipse(x, y, 6, 3.5, 0, 0, Math.PI * 2);
   ctx.fill();
-  // eyes on stalks
   for (const side of [-1, 1]) {
     const ex = x + side * 3.5;
     const ey = y - 7.5;
@@ -300,14 +304,12 @@ function drawCrab(cx, by, m) {
     ctx.arc(ex + side * 0.3, ey + (armOut ? 0.4 : 0), 0.8, 0, Math.PI * 2);
     ctx.fill();
   }
-  // mouth: smile when celebrating
   if (m > 0.3) {
     ctx.beginPath();
     ctx.strokeStyle = '#111827';
     ctx.arc(x, y + 0.5, 2, 0.15, Math.PI - 0.15);
     ctx.stroke();
   }
-  // emote above the head
   ctx.textAlign = 'center';
   if (m < -0.3) {
     ctx.fillStyle = '#ff6b6b';
@@ -347,7 +349,6 @@ if (lockBtn) {
       }
       updateTarget();
     } else {
-      // tell the player which way to nudge the moon, so the miss is readable
       const diffAmp = lockAmp - targetAmp;
       const hint = Math.abs(diffAmp) < 0.05 ? 'very close, fine-tune' : (diffAmp > 0 ? 'tide too high' : 'tide too low');
       if (messageBox) {
@@ -362,15 +363,12 @@ if (lockBtn) {
   });
 }
 
+// phase 0 = New Moon (all dark), 0.5 = half, 1 = Full Moon (all lit)
+// the bright disc is clipped, then a dark circle slides sideways over it by phase * 2 * radius
 function drawMoon(phase, dist) {
   const radius = moonRadius();
 
   ctx.save();
-  ctx.beginPath();
-  ctx.arc(moonX, moonY, radius, 0, Math.PI * 2);
-  ctx.fillStyle = '#222831';
-  ctx.fill();
-
   const glow = ctx.createRadialGradient(moonX, moonY, radius * 0.5, moonX, moonY, radius * 1.6);
   glow.addColorStop(0, 'rgba(255, 248, 220, 0.4)');
   glow.addColorStop(1, 'rgba(255, 248, 220, 0)');
@@ -379,16 +377,34 @@ function drawMoon(phase, dist) {
   ctx.arc(moonX, moonY, radius * 1.6, 0, Math.PI * 2);
   ctx.fill();
 
+  // dark base disc
   ctx.beginPath();
   ctx.arc(moonX, moonY, radius, 0, Math.PI * 2);
-  ctx.fillStyle = '#fff9db';
-  ctx.globalAlpha = 0.2 + 0.8 * (1 - Math.abs(phase - 0.5) * 2 > 0 ? 1 - Math.abs(phase - 0.5) * 2 : 0.2);
-  if (phase > 0.8 || phase < 0.2) ctx.globalAlpha = 0.95;
+  ctx.fillStyle = '#222831';
   ctx.fill();
+
+  // lit part: paint bright inside the disc, then cover the unlit side with a dark circle
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, radius, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = '#fff9db';
+  ctx.fillRect(moonX - radius - 2, moonY - radius - 2, radius * 2 + 4, radius * 2 + 4);
+  ctx.fillStyle = '#222831';
+  ctx.beginPath();
+  ctx.arc(moonX + phase * 2 * radius, moonY, radius * 1.05, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // faint rim so a New Moon is still visible against the sky
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, radius, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255, 249, 219, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
   ctx.restore();
 }
 
-// dashed ring around the moon while the pointer is on it or it is being dragged
 function drawGrabRing() {
   if (!dragging && !hovering) return;
   ctx.save();
@@ -401,11 +417,13 @@ function drawGrabRing() {
   ctx.restore();
 }
 
-// small hint in the sky until the player has dragged the moon once (12px, brighter so it reads on the dark sky)
+// small hint in the sky until the player has really dragged the moon once (brighter, with a dark shadow to read on the sky)
 function drawDragHint() {
   if (hasDragged) return;
   ctx.save();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+  ctx.shadowBlur = 4;
   ctx.font = '12px sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText('drag the moon: left/right = phase, up/down = distance', canvas.width - 10, 16);
@@ -445,7 +463,7 @@ function loop() {
   // gusts start small on level 3 and grow stronger each level, so the wind eases in
   if (level >= 3) {
     windTimer += 1;
-    if (windTimer > 150) {
+    if (windTimer > 240) {
       windTimer = 0;
       const ramp = Math.min(1, (level - 2) / 2);
       windTarget = (Math.random() - 0.5) * 0.5 * ramp;
@@ -454,6 +472,8 @@ function loop() {
     windTarget = 0;
   }
   windStrength += (windTarget - windStrength) * 0.02;
+  // the wind slides the whole wave pattern sideways, slowly, in proportion to its strength
+  windDrift += windStrength * 0.15;
 
   const phase = parseFloat(phaseSlider.value);
   const dist = parseFloat(distSlider.value);
@@ -465,7 +485,6 @@ function loop() {
   currentMatch = calculateMatch(effectiveAmp);
   if (matchVal) {
     matchVal.textContent = currentMatch + '%';
-    // green only when the match really passes the bar
     matchVal.style.color = currentMatch >= PASS_PCT ? '#70e000' : '';
   }
 
@@ -474,7 +493,6 @@ function loop() {
   drawGrabRing();
   drawDragHint();
 
-  // dashed target line, same formula as the water
   ctx.save();
   ctx.strokeStyle = 'rgba(255, 215, 0, 0.55)';
   ctx.setLineDash([6, 6]);
@@ -502,29 +520,23 @@ function loop() {
   ctx.closePath();
   ctx.fill();
 
-  // rocks: drawn in front of the water, body runs down to the seabed
   const rockCount = 2 + Math.min(level, 4);
   for (let i = 0; i < rockCount; i++) {
     const rx = 80 + i * 90;
     const ry = 115 + (i % 2) * 6;
     const rw = 14 + (i % 3) * 4;
     const rh = 10 + (i % 2) * 4;
-    // a rock being overshot shakes sideways instead of showing a red ring
     const over = rockDrowned(rx, effectiveAmp);
     const shake = over ? Math.sin(t * 40 + i) * 1.6 : 0;
     ctx.save();
     ctx.translate(shake, 0);
     ctx.fillStyle = '#4a5568';
-    // rounded top (sticks out of the water)
     ctx.beginPath();
     ctx.ellipse(rx, ry, rw, rh, 0, Math.PI, 0);
     ctx.fill();
-    // body from the top down to the seabed
     ctx.fillRect(rx - rw, ry, rw * 2, canvas.height - ry);
-    // darker side shading for a bit of depth
     ctx.fillStyle = '#374151';
     ctx.fillRect(rx + rw * 0.4, ry, rw * 0.6, canvas.height - ry);
-    // submerged part gets tinted by the water
     const wy = waterY(rx, effectiveAmp);
     if (wy < canvas.height) {
       ctx.fillStyle = 'rgba(2, 62, 138, 0.55)';
@@ -532,14 +544,10 @@ function loop() {
     }
     ctx.restore();
 
-    // hazard icon above the crab when this rock is overshot
     if (over) {
       drawHazard(rx + shake, ry - rh - 34);
     }
 
-    // crab on the rock top: panics only when the water actually reaches the crab's perch
-    // (overshooting the target is still counted for the score via rockDrowned, not the crab)
-    // stars only appear once the whole match passes PASS_PCT, so they mean "lock in now!"
     let goal = 0;
     const tY = targetWaterY(rx);
     if (wy < ry - rh + 4) goal = -1;
@@ -548,7 +556,6 @@ function loop() {
     crabMood[i] += (goal - crabMood[i]) * 0.08;
     drawCrab(rx + shake, ry - rh, crabMood[i]);
 
-    // splash when the surface rises up over the rock top
     if (rockSplashCool[i] === undefined) rockSplashCool[i] = 0;
     if (rockPrevY[i] !== undefined) {
       if (rockPrevY[i] > ry && wy <= ry && rockSplashCool[i] <= 0) {
@@ -560,7 +567,6 @@ function loop() {
     if (rockSplashCool[i] > 0) rockSplashCool[i] -= 1;
   }
 
-  // occasional spray off the crests of the waves
   if (Math.random() < 0.12) {
     const sx = Math.random() * canvas.width;
     const sy = waterY(sx, effectiveAmp);
