@@ -548,8 +548,10 @@ function loop() {
   drawGrabRing();
   drawDragHint();
 
+  // the target line glows brighter as the match rises, and pulses gold past the pass mark
+  const ga = currentMatch >= PASS_PCT ? 0.6 + 0.4 * Math.abs(Math.sin(t * 4)) : 0.3 + currentMatch / 140;
   ctx.save();
-  ctx.strokeStyle = 'rgba(255, 215, 0, 0.55)';
+  ctx.strokeStyle = 'rgba(255, 215, 0, ' + ga.toFixed(2) + ')';
   ctx.setLineDash([6, 6]);
   ctx.lineWidth = 2;
   ctx.beginPath();
