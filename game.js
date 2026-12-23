@@ -4,14 +4,12 @@ const phaseSlider = document.getElementById('phase-slider');
 const distSlider = document.getElementById('dist-slider');
 const phaseDesc = document.getElementById('phase-desc');
 const distDesc = document.getElementById('dist-desc');
-
 const levelVal = document.getElementById('level-val');
 const scoreVal = document.getElementById('score-val');
 const matchVal = document.getElementById('match-val');
 const messageBox = document.getElementById('message-box');
-
-const lockBtn = document.getElementById('lock-btn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Lock'));
-const soundBtn = document.getElementById('sound-btn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Sound'));
+const lockBtn = document.getElementById('lock-btn');
+const soundBtn = document.getElementById('sound-btn');
 
 let level = 1;
 let score = 0;
@@ -21,47 +19,35 @@ let currentMatch = 0;
 let currentMatchAmplitude = 0;
 let audioCtx = null;
 let soundEnabled = false;
-// wind: windTarget is picked every few seconds, windStrength glides toward it every frame (no jumps)
 let windStrength = 0;
 let windTarget = 0;
 let windTimer = 0;
-// windDrift: the wave pattern slides sideways with the wind (used by waterY, so water, target and rocks all agree)
 let windDrift = 0;
-// gusts: a short sideways push on every level, visual only (it does not change the match score)
-// gustTimer counts down to the next gust; the last 60 frames show a 'Gust coming' warning with the arrow
 let gustTimer = 180;
 let gustLeft = 0;
 let gustDir = 1;
 let gustPower = 0;
-// set when a gust starts; the splash burst is spawned later in the frame, once the water height is known
 let pendingGustSplash = false;
 
-// moon position in the sky, driven by the sliders (and by dragging the moon)
 let moonX = 0;
 let moonY = 0;
 let dragging = false;
 let hovering = false;
-// hasDragged only turns true after a real drag across the sky, so the hint stays until then
 let hasDragged = false;
 let dragStartX = 0;
 let dragStartY = 0;
 const SKY_LIMIT = 120;
-// moon centre y runs 38 to 78 so it stays above the crabs and rocks
 const MOON_Y_MIN = 38;
 const MOON_Y_RANGE = 40;
 
-// match tuning: an amplitude miss of MAX_DIFF scores 0%, and PASS_PCT is the bar to lock in
 const MAX_DIFF = 0.5;
 const PASS_PCT = 75;
 
-// splash particles
 const particles = [];
 const MAX_PARTICLES = 220;
 const rockPrevY = [];
 const rockSplashCool = [];
-// crab mood per rock: -1 panic, 0 calm, 1 celebrate (eased over time)
 const crabMood = [];
-// crabHappy remembers whether a crab is already celebrating, so the chirp plays once per switch to stars
 const crabHappy = [];
 
 function clamp(v, lo, hi) {
@@ -70,12 +56,10 @@ function clamp(v, lo, hi) {
 
 function initAudio() {
   if (!audioCtx) {
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new AudioContext();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
   }
-  if (audioCtx.state === 'suspended') {
-    audioCtx.resume();
-  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
 }
 
 if (soundBtn) {
@@ -103,7 +87,6 @@ function playAmbientTone() {
   } catch (e) {}
 }
 
-// a short happy chirp, played when a crab switches to celebrating (stars)
 function playChirp() {
   if (!soundEnabled || !audioCtx) return;
   try {
@@ -122,16 +105,13 @@ function playChirp() {
   } catch (e) {}
 }
 
-// a soft wind whoosh when a gust starts: filtered noise that sweeps across the sound in the gust direction
 function playGustWhoosh(dir) {
   if (!soundEnabled || !audioCtx) return;
   try {
     const len = Math.floor(audioCtx.sampleRate * 0.9);
     const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
     const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * (1 - i / len);
-    }
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
     const src = audioCtx.createBufferSource();
     src.buffer = buf;
     const filt = audioCtx.createBiquadFilter();
@@ -158,7 +138,6 @@ function updateTarget() {
 }
 updateTarget();
 
-// playSound is false while dragging so the tone does not fire on every pointer move
 function updateDescriptions(playSound) {
   const phase = parseFloat(phaseSlider.value);
   const dist = parseFloat(distSlider.value);
@@ -174,30 +153,24 @@ phaseSlider.addEventListener('input', () => updateDescriptions(true));
 distSlider.addEventListener('input', () => updateDescriptions(true));
 updateDescriptions(false);
 
-// a miss of MAX_DIFF or more counts as 0% match, so 75% means the tide is really close to the target
 function calculateMatch(currentAmp) {
   const diff = Math.abs(currentAmp - targetAmp);
-  const pct = Math.max(0, Math.min(100, Math.round((1 - diff / MAX_DIFF) * 100)));
-  return pct;
+  return Math.max(0, Math.min(100, Math.round((1 - diff / MAX_DIFF) * 100)));
 }
 
-// water surface height at canvas x for a given amplitude (same formula for water, target and rocks)
 function waterY(x, amp) {
   const ph = t + windDrift;
   return 150 - amp * 35 * Math.sin(x * 0.02 + ph) - Math.cos(x * 0.01 + ph * 0.4) * 8;
 }
 
-// target line uses the exact same formula as the water, so they can be compared fairly
 function targetWaterY(x) {
   return waterY(x, targetAmp);
 }
 
-// a rock is drowned only when the tide is bigger than the target AND the real water sits above the target line there
 function rockDrowned(rx, amp) {
   return amp > targetAmp && waterY(rx, amp) < targetWaterY(rx) - 2;
 }
 
-// moon position: left/right = lunar phase, up/down = distance (up means closer, so a bigger moon)
 function moonPosFromSliders() {
   const p = parseFloat(phaseSlider.value);
   const d = parseFloat(distSlider.value);
@@ -205,7 +178,6 @@ function moonPosFromSliders() {
   moonY = MOON_Y_MIN + (d - 0.5) * MOON_Y_RANGE;
 }
 
-// convert a pointer event to canvas pixels (the canvas is scaled by CSS)
 function canvasPoint(e) {
   const r = canvas.getBoundingClientRect();
   return {
@@ -214,7 +186,6 @@ function canvasPoint(e) {
   };
 }
 
-// set both sliders from a point in the sky, the moon then follows them on the next frame
 function setMoonFromPoint(pt) {
   const p = clamp((pt.x - 130) / (canvas.width - 170), 0, 1);
   const d = 0.5 + clamp((pt.y - MOON_Y_MIN) / MOON_Y_RANGE, 0, 1);
@@ -240,10 +211,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   const pt = canvasPoint(e);
   if (dragging) {
-    // only a real drag of about 12 canvas pixels counts, so a click alone keeps the hint visible
-    if (!hasDragged && Math.hypot(pt.x - dragStartX, pt.y - dragStartY) > 12) {
-      hasDragged = true;
-    }
+    if (!hasDragged && Math.hypot(pt.x - dragStartX, pt.y - dragStartY) > 12) hasDragged = true;
     setMoonFromPoint(pt);
     return;
   }
@@ -268,7 +236,6 @@ function moonRadius() {
   return 18 / parseFloat(distSlider.value);
 }
 
-// spawn a burst of spray particles at (x, y)
 function spawnSplash(x, y, count, power) {
   for (let k = 0; k < count && particles.length < MAX_PARTICLES; k++) {
     const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.8;
@@ -293,9 +260,7 @@ function updateParticles() {
     p.x += p.vx;
     p.y += p.vy;
     p.life += 1;
-    if (p.life >= p.max || p.y > canvas.height) {
-      particles.splice(i, 1);
-    }
+    if (p.life >= p.max || p.y > canvas.height) particles.splice(i, 1);
   }
 }
 
@@ -312,7 +277,6 @@ function drawParticles() {
   ctx.restore();
 }
 
-// little crab sitting on a rock top: panics when the water reaches it, celebrates when the tide is on target
 function drawCrab(cx, by, m) {
   const bob = m > 0.3 ? Math.abs(Math.sin(t * 6)) * 4 : 0;
   const jit = m < -0.3 ? Math.sin(t * 45) * 1.2 : 0;
@@ -392,9 +356,7 @@ if (lockBtn) {
       const rx = 80 + i * 90;
       if (rockDrowned(rx, lockAmp)) coveredRocks++;
     }
-    if (coveredRocks > 0) {
-      finalPct = Math.max(0, finalPct - coveredRocks * 10);
-    }
+    if (coveredRocks > 0) finalPct = Math.max(0, finalPct - coveredRocks * 10);
 
     if (finalPct >= PASS_PCT) {
       const earned = finalPct * level * 10;
@@ -422,14 +384,10 @@ if (lockBtn) {
   });
 }
 
-// phase 0 = New Moon (all dark), 0.5 = half, 1 = Full Moon (all lit)
-// the bright disc is clipped, then a dark circle slides sideways over it by phase * 2 * radius
-// during a gust the moon also sways sideways a little (visual only)
 function drawMoon(phase, dist) {
   const radius = moonRadius();
   const cx = moonX + gustPower * 12;
   const cy = moonY;
-
   ctx.save();
   const glow = ctx.createRadialGradient(cx, cy, radius * 0.5, cx, cy, radius * 1.6);
   glow.addColorStop(0, 'rgba(255, 248, 220, 0.4)');
@@ -438,14 +396,10 @@ function drawMoon(phase, dist) {
   ctx.beginPath();
   ctx.arc(cx, cy, radius * 1.6, 0, Math.PI * 2);
   ctx.fill();
-
-  // dark base disc
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.fillStyle = '#222831';
   ctx.fill();
-
-  // lit part: paint bright inside the disc, then cover the unlit side with a dark circle
   ctx.save();
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -457,8 +411,6 @@ function drawMoon(phase, dist) {
   ctx.arc(cx + phase * 2 * radius, cy, radius * 1.05, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-
-  // faint rim so a New Moon is still visible against the sky
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.strokeStyle = 'rgba(255, 249, 219, 0.35)';
@@ -479,7 +431,6 @@ function drawGrabRing() {
   ctx.restore();
 }
 
-// small hint in the sky until the player has really dragged the moon once (brighter, with a dark shadow to read on the sky)
 function drawDragHint() {
   if (hasDragged) return;
   ctx.save();
@@ -492,7 +443,6 @@ function drawDragHint() {
   ctx.restore();
 }
 
-// hazard triangle with a pulsing '!' above a rock that the tide is overshooting
 function drawHazard(hx, hy) {
   const pulse = 1 + Math.sin(t * 8) * 0.08;
   ctx.save();
@@ -515,7 +465,6 @@ function drawHazard(hx, hy) {
   ctx.restore();
 }
 
-// wind streaks across the sky while a gust is blowing: they fade in and out, so the gust is easy to see
 function drawGustStreaks() {
   if (gustLeft <= 0) return;
   const fade = Math.max(0, Math.min(1, (240 - gustLeft) / 30, gustLeft / 30));
@@ -538,12 +487,9 @@ function drawGustStreaks() {
 
 function loop() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-
   ctx.fillStyle = '#07101e';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // wind: every few seconds pick a new target, then glide the real strength toward it each frame
-  // gusts start small on level 3 and grow stronger each level, so the wind eases in
   if (level >= 3) {
     windTimer += 1;
     if (windTimer > 240) {
@@ -555,20 +501,16 @@ function loop() {
     windTarget = 0;
   }
   windStrength += (windTarget - windStrength) * 0.02;
-  // the wind slides the whole wave pattern sideways, slowly, in proportion to its strength
   windDrift += windStrength * 0.15;
 
-  // random gust on every level: every 8 to 15 seconds a sideways push lasts about 4 seconds (visual only, not scored)
+  // random gust on every level: every 8 to 15 seconds, a sideways push lasts about 4 seconds (visual, not scored)
   if (gustLeft > 0) {
     gustLeft -= 1;
     gustPower += (gustDir * 0.12 - gustPower) * 0.05;
   } else {
     gustPower *= 0.96;
     gustTimer -= 1;
-    // pick the direction a second ahead, so the warning arrow shows where the gust will push
-    if (gustTimer === 60) {
-      gustDir = Math.random() < 0.5 ? -1 : 1;
-    }
+    if (gustTimer === 60) gustDir = Math.random() < 0.5 ? -1 : 1;
     if (gustTimer <= 0) {
       gustLeft = 240;
       gustTimer = 480 + Math.floor(Math.random() * 420);
@@ -580,18 +522,15 @@ function loop() {
 
   const phase = parseFloat(phaseSlider.value);
   const dist = parseFloat(distSlider.value);
-  let amp = (1.6 - dist * 0.5) * (0.45 + Math.abs(phase - 0.5) * 1.1);
+  const amp = (1.6 - dist * 0.5) * (0.45 + Math.abs(phase - 0.5) * 1.1);
   currentMatchAmplitude = amp;
-
   const effectiveAmp = amp + windStrength;
-
   currentMatch = calculateMatch(effectiveAmp);
   if (matchVal) {
     matchVal.textContent = currentMatch + '%';
     matchVal.style.color = currentMatch >= PASS_PCT ? '#70e000' : '';
   }
 
-  // a gust that just started throws a burst of spray along the surface, so it is felt as well as seen
   if (pendingGustSplash) {
     pendingGustSplash = false;
     for (let k = 0; k < 8; k++) {
@@ -599,7 +538,6 @@ function loop() {
       spawnSplash(sx, waterY(sx, effectiveAmp), 6, 3);
     }
   }
-  // while the gust blows, spray keeps coming off the side it pushes toward, every half second
   if (gustLeft > 0 && gustLeft % 30 === 0) {
     const sx = gustDir > 0 ? canvas.width - 20 : 20;
     spawnSplash(sx, waterY(sx, effectiveAmp), 5, 2.5);
@@ -627,12 +565,9 @@ function loop() {
   grad.addColorStop(0, '#0077b6');
   grad.addColorStop(1, '#023e8a');
   ctx.fillStyle = grad;
-
   ctx.beginPath();
   ctx.moveTo(0, canvas.height);
-  for (let x = 0; x <= canvas.width; x += 5) {
-    ctx.lineTo(x, waterY(x, effectiveAmp));
-  }
+  for (let x = 0; x <= canvas.width; x += 5) ctx.lineTo(x, waterY(x, effectiveAmp));
   ctx.lineTo(canvas.width, canvas.height);
   ctx.closePath();
   ctx.fill();
@@ -661,9 +596,7 @@ function loop() {
     }
     ctx.restore();
 
-    if (over) {
-      drawHazard(rx + shake, ry - rh - 34);
-    }
+    if (over) drawHazard(rx + shake, ry - rh - 34);
 
     let goal = 0;
     const tY = targetWaterY(rx);
@@ -671,7 +604,6 @@ function loop() {
     else if (currentMatch >= PASS_PCT && Math.abs(wy - tY) < 8) goal = 1;
     if (crabMood[i] === undefined) crabMood[i] = 0;
     crabMood[i] += (goal - crabMood[i]) * 0.08;
-    // chirp once each time a crab switches to happy stars; re-arm after it calms down
     if (crabHappy[i] === undefined) crabHappy[i] = false;
     if (!crabHappy[i] && crabMood[i] > 0.3) {
       crabHappy[i] = true;
@@ -679,7 +611,6 @@ function loop() {
     } else if (crabHappy[i] && crabMood[i] < 0.1) {
       crabHappy[i] = false;
     }
-    // the crab leans into the gust while it blows, so the push shows on the rocks too
     drawCrab(rx + shake + gustPower * 14, ry - rh, crabMood[i]);
 
     if (rockSplashCool[i] === undefined) rockSplashCool[i] = 0;
@@ -696,9 +627,7 @@ function loop() {
   if (Math.random() < 0.12) {
     const sx = Math.random() * canvas.width;
     const sy = waterY(sx, effectiveAmp);
-    if (sy < 125) {
-      spawnSplash(sx, sy, 4, 1.8);
-    }
+    if (sy < 125) spawnSplash(sx, sy, 4, 1.8);
   }
 
   updateParticles();
@@ -714,7 +643,6 @@ function loop() {
     ctx.restore();
   }
 
-  // gust label: bright while blowing, pulsing warning in the second before it starts
   if (gustLeft > 0) {
     ctx.save();
     ctx.fillStyle = 'rgba(200, 230, 255, 0.98)';
