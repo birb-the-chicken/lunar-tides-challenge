@@ -17,6 +17,7 @@
       <div class="hud-item">Level: <span id="level-val">1</span></div>
       <div class="hud-item">Score: <span id="score-val">0</span></div>
       <div class="hud-item">Target Match: <span id="match-val">0%</span></div>
+      <div class="hud-item">Wind: <span id="gust-val">calm</span></div>
     </div>
 
     <canvas id="tideCanvas" width="640" height="300"></canvas>
@@ -57,6 +58,7 @@
       var nextText = document.getElementById('next-text');
       var phaseEl = document.getElementById('phase-slider');
       var distEl = document.getElementById('dist-slider');
+      var gustEl = document.getElementById('gust-val');
 
       // the card shows only right after a pass; it names the level just cleared and the one coming next
       function syncCard() {
@@ -70,6 +72,21 @@
         new MutationObserver(syncCard).observe(msg, { childList: true, characterData: true, subtree: true });
       }
       syncCard();
+
+      // gust readout: game.js declares gustLeft, gustTimer and gustDir with let, so they are visible here
+      function syncGust() {
+        if (typeof gustLeft !== 'undefined' && typeof gustTimer !== 'undefined') {
+          if (gustLeft > 0) {
+            gustEl.textContent = (gustDir > 0 ? 'gust →' : '← gust');
+          } else if (gustTimer < 60) {
+            gustEl.textContent = 'gust in ' + Math.max(1, Math.ceil(gustTimer / 60)) + 's';
+          } else {
+            gustEl.textContent = 'calm';
+          }
+        }
+        requestAnimationFrame(syncGust);
+      }
+      requestAnimationFrame(syncGust);
 
       nextBtn.addEventListener('click', function () {
         card.hidden = true;
