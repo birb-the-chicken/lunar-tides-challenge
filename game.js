@@ -61,6 +61,8 @@ const rockPrevY = [];
 const rockSplashCool = [];
 // crab mood per rock: -1 panic, 0 calm, 1 celebrate (eased over time)
 const crabMood = [];
+// crabHappy remembers whether a crab is already celebrating, so the chirp plays once per switch to stars
+const crabHappy = [];
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -98,6 +100,55 @@ function playAmbientTone() {
     gain.connect(audioCtx.destination);
     osc.start();
     osc.stop(audioCtx.currentTime + 0.4);
+  } catch (e) {}
+}
+
+// a short happy chirp, played when a crab switches to celebrating (stars)
+function playChirp() {
+  if (!soundEnabled || !audioCtx) return;
+  try {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const now = audioCtx.currentTime;
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1400, now);
+    osc.frequency.exponentialRampToValueAtTime(2400, now + 0.08);
+    gain.gain.setValueAtTime(0.04, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  } catch (e) {}
+}
+
+// a soft wind whoosh when a gust starts: filtered noise that sweeps across the sound in the gust direction
+function playGustWhoosh(dir) {
+  if (!soundEnabled || !audioCtx) return;
+  try {
+    const len = Math.floor(audioCtx.sampleRate * 0.9);
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    }
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    const filt = audioCtx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.Q.value = 0.8;
+    const now = audioCtx.currentTime;
+    filt.frequency.setValueAtTime(dir > 0 ? 300 : 900, now);
+    filt.frequency.linearRampToValueAtTime(dir > 0 ? 900 : 300, now + 0.9);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.05, now + 0.3);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+    src.connect(filt);
+    filt.connect(gain);
+    gain.connect(audioCtx.destination);
+    src.start(now);
+    src.stop(now + 0.9);
   } catch (e) {}
 }
 
@@ -373,40 +424,43 @@ if (lockBtn) {
 
 // phase 0 = New Moon (all dark), 0.5 = half, 1 = Full Moon (all lit)
 // the bright disc is clipped, then a dark circle slides sideways over it by phase * 2 * radius
+// during a gust the moon also sways sideways a little (visual only)
 function drawMoon(phase, dist) {
   const radius = moonRadius();
+  const cx = moonX + gustPower * 12;
+  const cy = moonY;
 
   ctx.save();
-  const glow = ctx.createRadialGradient(moonX, moonY, radius * 0.5, moonX, moonY, radius * 1.6);
+  const glow = ctx.createRadialGradient(cx, cy, radius * 0.5, cx, cy, radius * 1.6);
   glow.addColorStop(0, 'rgba(255, 248, 220, 0.4)');
   glow.addColorStop(1, 'rgba(255, 248, 220, 0)');
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(moonX, moonY, radius * 1.6, 0, Math.PI * 2);
+  ctx.arc(cx, cy, radius * 1.6, 0, Math.PI * 2);
   ctx.fill();
 
   // dark base disc
   ctx.beginPath();
-  ctx.arc(moonX, moonY, radius, 0, Math.PI * 2);
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.fillStyle = '#222831';
   ctx.fill();
 
   // lit part: paint bright inside the disc, then cover the unlit side with a dark circle
   ctx.save();
   ctx.beginPath();
-  ctx.arc(moonX, moonY, radius, 0, Math.PI * 2);
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.clip();
   ctx.fillStyle = '#fff9db';
-  ctx.fillRect(moonX - radius - 2, moonY - radius - 2, radius * 2 + 4, radius * 2 + 4);
+  ctx.fillRect(cx - radius - 2, cy - radius - 2, radius * 2 + 4, radius * 2 + 4);
   ctx.fillStyle = '#222831';
   ctx.beginPath();
-  ctx.arc(moonX + phase * 2 * radius, moonY, radius * 1.05, 0, Math.PI * 2);
+  ctx.arc(cx + phase * 2 * radius, cy, radius * 1.05, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
   // faint rim so a New Moon is still visible against the sky
   ctx.beginPath();
-  ctx.arc(moonX, moonY, radius, 0, Math.PI * 2);
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.strokeStyle = 'rgba(255, 249, 219, 0.35)';
   ctx.lineWidth = 1;
   ctx.stroke();
@@ -519,6 +573,7 @@ function loop() {
       gustLeft = 240;
       gustTimer = 480 + Math.floor(Math.random() * 420);
       pendingGustSplash = true;
+      playGustWhoosh(gustDir);
     }
   }
   windDrift += gustPower;
@@ -616,6 +671,14 @@ function loop() {
     else if (currentMatch >= PASS_PCT && Math.abs(wy - tY) < 8) goal = 1;
     if (crabMood[i] === undefined) crabMood[i] = 0;
     crabMood[i] += (goal - crabMood[i]) * 0.08;
+    // chirp once each time a crab switches to happy stars; re-arm after it calms down
+    if (crabHappy[i] === undefined) crabHappy[i] = false;
+    if (!crabHappy[i] && crabMood[i] > 0.3) {
+      crabHappy[i] = true;
+      playChirp();
+    } else if (crabHappy[i] && crabMood[i] < 0.1) {
+      crabHappy[i] = false;
+    }
     // the crab leans into the gust while it blows, so the push shows on the rocks too
     drawCrab(rx + shake + gustPower * 14, ry - rh, crabMood[i]);
 
