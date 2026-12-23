@@ -28,6 +28,7 @@ let gustLeft = 0;
 let gustDir = 1;
 let gustPower = 0;
 let pendingGustSplash = false;
+let holdFrames = 0;
 
 let moonX = 0;
 let moonY = 0;
@@ -49,6 +50,8 @@ const rockPrevY = [];
 const rockSplashCool = [];
 const crabMood = [];
 const crabHappy = [];
+const crabWet = [];
+const crabWiggle = [];
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -503,7 +506,7 @@ function loop() {
   windStrength += (windTarget - windStrength) * 0.02;
   windDrift += windStrength * 0.15;
 
-  // random gust on every level: every 8 to 15 seconds, a sideways push lasts about 4 seconds (visual, not scored)
+  // gust: visual sideways push, not scored
   if (gustLeft > 0) {
     gustLeft -= 1;
     gustPower += (gustDir * 0.12 - gustPower) * 0.05;
@@ -526,6 +529,14 @@ function loop() {
   currentMatchAmplitude = amp;
   const effectiveAmp = amp + windStrength;
   currentMatch = calculateMatch(effectiveAmp);
+  if (currentMatch >= PASS_PCT) {
+    if (++holdFrames % 60 === 0) {
+      score += level * 5;
+      if (scoreVal) scoreVal.textContent = score;
+    }
+  } else {
+    holdFrames = 0;
+  }
   if (matchVal) {
     matchVal.textContent = currentMatch + '%';
     matchVal.style.color = currentMatch >= PASS_PCT ? '#70e000' : '';
@@ -548,7 +559,6 @@ function loop() {
   drawGrabRing();
   drawDragHint();
 
-  // the target line glows brighter as the match rises, and pulses gold past the pass mark
   const ga = currentMatch >= PASS_PCT ? 0.6 + 0.4 * Math.abs(Math.sin(t * 4)) : 0.3 + currentMatch / 140;
   ctx.save();
   ctx.strokeStyle = 'rgba(255, 215, 0, ' + ga.toFixed(2) + ')';
@@ -604,23 +614,30 @@ function loop() {
     const tY = targetWaterY(rx);
     if (wy < ry - rh + 4) goal = -1;
     else if (currentMatch >= PASS_PCT && Math.abs(wy - tY) < 8) goal = 1;
-    if (crabMood[i] === undefined) crabMood[i] = 0;
+    crabMood[i] = crabMood[i] || 0;
     crabMood[i] += (goal - crabMood[i]) * 0.08;
-    if (crabHappy[i] === undefined) crabHappy[i] = false;
     if (!crabHappy[i] && crabMood[i] > 0.3) {
       crabHappy[i] = true;
       playChirp();
     } else if (crabHappy[i] && crabMood[i] < 0.1) {
       crabHappy[i] = false;
     }
-    drawCrab(rx + shake + gustPower * 14, ry - rh, crabMood[i]);
 
-    if (rockSplashCool[i] === undefined) rockSplashCool[i] = 0;
-    if (rockPrevY[i] !== undefined) {
-      if (rockPrevY[i] > ry && wy <= ry && rockSplashCool[i] <= 0) {
-        spawnSplash(rx, ry - 2, 16, 3.2);
-        rockSplashCool[i] = 25;
-      }
+    // water climbs past the crab's feet: splash and wiggle
+    const wet = wy < ry - rh + 4;
+    if (wet && !crabWet[i]) {
+      spawnSplash(rx, ry - rh + 2, 10, 2.4);
+      crabWiggle[i] = 20;
+    }
+    crabWet[i] = wet;
+    if (crabWiggle[i] > 0) crabWiggle[i]--;
+    const wig = crabWiggle[i] > 0 ? Math.sin(crabWiggle[i] * 1.2) * 2.5 : 0;
+    drawCrab(rx + shake + gustPower * 14 + wig, ry - rh, crabMood[i]);
+
+    rockSplashCool[i] = rockSplashCool[i] || 0;
+    if (rockPrevY[i] > ry && wy <= ry && rockSplashCool[i] <= 0) {
+      spawnSplash(rx, ry - 2, 16, 3.2);
+      rockSplashCool[i] = 25;
     }
     rockPrevY[i] = wy;
     if (rockSplashCool[i] > 0) rockSplashCool[i] -= 1;
