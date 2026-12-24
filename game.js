@@ -15,6 +15,7 @@ const particles=[],floats=[];
 const rockPrevY=[],rockSplashCool=[],crabMood=[],crabHappy=[],crabWet=[],crabWiggle=[];
 function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
 function rockCount(){return 2+Math.min(level,4);}
+function rockX(i){return W*(i+1)/(rockCount()+1);}
 function initAudio(){
   if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;audioCtx=new AC();}
   if(audioCtx.state==='suspended')audioCtx.resume();
@@ -258,7 +259,7 @@ lockBtn.addEventListener('click',()=>{
   const lockAmp=currentMatchAmplitude+windStrength;
   let coveredRocks=0;
   for(let i=0;i<rockCount();i++){
-    if(rockDrowned(80+i*90,lockAmp))coveredRocks++;
+    if(rockDrowned(rockX(i),lockAmp))coveredRocks++;
   }
   if(coveredRocks>0)finalPct=Math.max(0,finalPct-coveredRocks*10);
   if(finalPct>=PASS_PCT){
@@ -420,7 +421,9 @@ function loop(){
   }else{
     holdFrames=0;
   }
-  matchVal.textContent=currentMatch+'%';
+  const liveDiff=effectiveAmp-targetAmp;
+  const liveHint=Math.abs(liveDiff)<0.05?'on target':(liveDiff>0?'too high':'too low');
+  matchVal.textContent=currentMatch+'% ('+liveHint+')';
   matchVal.style.color=currentMatch>=PASS_PCT?'#70e000':'';
   if(pendingGustSplash){
     pendingGustSplash=false;
@@ -461,7 +464,7 @@ function loop(){
   ctx.closePath();
   ctx.fill();
   for(let i=0;i<rockCount();i++){
-    const rx=80+i*90,ry=115+(i%2)*6,rw=14+(i%3)*4,rh=10+(i%2)*4;
+    const rx=rockX(i),ry=115+(i%2)*6,rw=14+(i%3)*4,rh=10+(i%2)*4;
     const over=rockDrowned(rx,effectiveAmp);
     const shake=over?Math.sin(t*40+i)*1.6:0;
     ctx.save();
@@ -484,11 +487,20 @@ function loop(){
     const tY=targetWaterY(rx);
     if(wy<ry-rh+4)goal=-1;
     else if(currentMatch>=PASS_PCT&&Math.abs(wy-tY)<8)goal=1;
+    
+    // Check transition for the chirp
+    const prevHappy = !!crabHappy[i];
+    const willBeHappy = (goal > 0);
+    if (!prevHappy && willBeHappy) {
+      if (typeof playChirp === 'function') {
+        playChirp();
+      }
+    }
+    
     crabMood[i]=crabMood[i]||0;
     crabMood[i]+=(goal-crabMood[i])*0.08;
     if(!crabHappy[i]&&crabMood[i]>0.3){
       crabHappy[i]=true;
-      playChirp();
     }else if(crabHappy[i]&&crabMood[i]<0.1){
       crabHappy[i]=false;
     }
