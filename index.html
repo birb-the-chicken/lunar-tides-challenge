@@ -88,6 +88,25 @@
       }
       requestAnimationFrame(syncGust);
 
+      // chirp when a crab switches to happy (stars), including its very first happy state; reads crabMood from game.js
+      var crabWasHappy = [];
+      var lastChirp = -1000;
+      function syncChirp() {
+        if (typeof crabMood !== 'undefined' && typeof playChirp === 'function' && crabMood && crabMood.length) {
+          var now = performance.now();
+          for (var i = 0; i < crabMood.length; i++) {
+            var happy = crabMood[i] > 0.3;
+            if (happy && crabWasHappy[i] !== true && now - lastChirp > 400) {
+              playChirp();
+              lastChirp = now;
+            }
+            crabWasHappy[i] = happy;
+          }
+        }
+        requestAnimationFrame(syncChirp);
+      }
+      requestAnimationFrame(syncChirp);
+
       nextBtn.addEventListener('click', function () {
         card.hidden = true;
         phaseEl.value = '0.5';
